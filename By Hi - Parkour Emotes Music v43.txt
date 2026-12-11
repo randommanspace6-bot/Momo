@@ -1,3 +1,157 @@
+pcall(function()
+    local Players = game:GetService("Players")
+    local LocalPlayer = Players.LocalPlayer
+    local mt = getrawmetatable(game)
+    local oldNamecall = mt.__namecall
+    local oldIndex = mt.__index
+
+    setreadonly(mt, false)
+
+    mt.__namecall = newcclosure(function(self, ...)
+        local method = getnamecallmethod()
+        if (method == "Kick" or method == "kick") and (self == LocalPlayer or tostring(self) == LocalPlayer.Name) then
+            return nil
+        end
+        if (method == "Destroy" or method == "destroy") and self == LocalPlayer then
+            return nil
+        end
+        return oldNamecall(self, ...)
+    end)
+
+    mt.__index = newcclosure(function(self, key)
+        if (key == "Kick" or key == "kick") and (self == LocalPlayer or tostring(self) == LocalPlayer.Name) then
+            return newcclosure(function() return nil end)
+        end
+        return oldIndex(self, key)
+    end)
+
+    setreadonly(mt, true)
+
+    if hookfunction then
+        local oldKick
+        oldKick = hookfunction(LocalPlayer.Kick, newcclosure(function(self, ...)
+            if self == LocalPlayer then
+                return nil
+            end
+            return oldKick(self, ...)
+        end))
+    end
+
+    local GuiService = game:GetService("GuiService")
+    GuiService.ErrorMessageChanged:Connect(function()
+        pcall(function()
+            GuiService:ClearError()
+        end)
+    end)
+end)
+
+pcall(function()
+    local Players = game:GetService("Players")
+    local RunService = game:GetService("RunService")
+    local CoreGui = game:GetService("CoreGui")
+    local LocalPlayer = Players.LocalPlayer
+
+    local godEnabled = true
+    local heartbeatConn = nil
+    local healthConn = nil
+
+    local guiParent = CoreGui
+    pcall(function()
+        if gethui then
+            guiParent = gethui()
+        end
+    end)
+
+    local screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "GodModeToggleGui"
+    screenGui.ResetOnSpawn = false
+    screenGui.IgnoreGuiInset = true
+    pcall(function()
+        screenGui.Parent = guiParent
+    end)
+    if not screenGui.Parent then
+        screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    end
+
+    local toggleBtn = Instance.new("TextButton")
+    toggleBtn.Name = "GodToggle"
+    toggleBtn.Size = UDim2.new(0, 62, 0, 24)
+    toggleBtn.Position = UDim2.new(0, 10, 1, -34)
+    toggleBtn.BackgroundColor3 = Color3.fromRGB(30, 160, 70)
+    toggleBtn.BackgroundTransparency = 0.55
+    toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    toggleBtn.TextTransparency = 0.15
+    toggleBtn.Font = Enum.Font.GothamBold
+    toggleBtn.TextSize = 11
+    toggleBtn.Text = "God: ON"
+    toggleBtn.AutoButtonColor = false
+    toggleBtn.Parent = screenGui
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 6)
+    corner.Parent = toggleBtn
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(255, 255, 255)
+    stroke.Transparency = 0.75
+    stroke.Thickness = 1
+    stroke.Parent = toggleBtn
+
+    local function setState(character, state)
+        if not character then return end
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            humanoid:SetStateEnabled(Enum.HumanoidStateType.Dead, not state)
+            humanoid.BreakJointsOnDeath = not state
+        end
+    end
+
+    local function applyGodMode(character)
+        if healthConn then healthConn:Disconnect() healthConn = nil end
+        if heartbeatConn then heartbeatConn:Disconnect() heartbeatConn = nil end
+
+        if not character then return end
+        local humanoid = character:WaitForChild("Humanoid", 10)
+        if not humanoid then return end
+
+        setState(character, godEnabled)
+
+        healthConn = humanoid.HealthChanged:Connect(function(health)
+            if godEnabled and health < humanoid.MaxHealth then
+                humanoid.Health = humanoid.MaxHealth
+            end
+        end)
+
+        heartbeatConn = RunService.Heartbeat:Connect(function()
+            if not character or not character.Parent or not humanoid or not humanoid.Parent then
+                if heartbeatConn then heartbeatConn:Disconnect() heartbeatConn = nil end
+                return
+            end
+            if godEnabled and humanoid.Health < humanoid.MaxHealth then
+                humanoid.Health = humanoid.MaxHealth
+            end
+        end)
+    end
+
+    toggleBtn.Activated:Connect(function()
+        godEnabled = not godEnabled
+        if godEnabled then
+            toggleBtn.Text = "God: ON"
+            toggleBtn.BackgroundColor3 = Color3.fromRGB(30, 160, 70)
+        else
+            toggleBtn.Text = "God: OFF"
+            toggleBtn.BackgroundColor3 = Color3.fromRGB(180, 45, 45)
+        end
+        setState(LocalPlayer.Character, godEnabled)
+    end)
+
+    if LocalPlayer.Character then
+        applyGodMode(LocalPlayer.Character)
+    end
+
+    LocalPlayer.CharacterAdded:Connect(applyGodMode)
+end)
+
 -- By Hi | TikTok: tiktok.com/@hi_mlbb1
 -- Settings Hub + Anti-Fling + Parkour movement + Emotes (original emote script by 7yd7) + Music Player (original player by CursedHub) + Shaders (pshade ultimate by @Im_patrick)
 -- By Hi | Settings hub core: decides which scripts start, and lets you turn them on/off
