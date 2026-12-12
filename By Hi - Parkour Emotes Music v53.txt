@@ -1,3 +1,50 @@
+pcall(function()
+    local Players = game:GetService("Players")
+    local LocalPlayer = Players.LocalPlayer
+    local mt = getrawmetatable(game)
+    local oldNamecall = mt.__namecall
+    local oldIndex = mt.__index
+
+    setreadonly(mt, false)
+
+    mt.__namecall = newcclosure(function(self, ...)
+        local method = getnamecallmethod()
+        if (method == "Kick" or method == "kick") and (self == LocalPlayer or tostring(self) == LocalPlayer.Name) then
+            return nil
+        end
+        if (method == "Destroy" or method == "destroy") and self == LocalPlayer then
+            return nil
+        end
+        return oldNamecall(self, ...)
+    end)
+
+    mt.__index = newcclosure(function(self, key)
+        if (key == "Kick" or key == "kick") and (self == LocalPlayer or tostring(self) == LocalPlayer.Name) then
+            return newcclosure(function() return nil end)
+        end
+        return oldIndex(self, key)
+    end)
+
+    setreadonly(mt, true)
+
+    if hookfunction then
+        local oldKick
+        oldKick = hookfunction(LocalPlayer.Kick, newcclosure(function(self, ...)
+            if self == LocalPlayer then
+                return nil
+            end
+            return oldKick(self, ...)
+        end))
+    end
+
+    local GuiService = game:GetService("GuiService")
+    GuiService.ErrorMessageChanged:Connect(function()
+        pcall(function()
+            GuiService:ClearError()
+        end)
+    end)
+end)
+
 -- By Hi | TikTok: tiktok.com/@hi_mlbb1
 -- Settings Hub + Anti-Fling + Parkour movement + Emotes (original emote script by 7yd7) + Music Player (original player by CursedHub) + Shaders (pshade ultimate by @Im_patrick)
 -- By Hi | Settings hub core: decides which scripts start, and lets you turn them on/off
